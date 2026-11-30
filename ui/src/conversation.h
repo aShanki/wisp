@@ -75,6 +75,7 @@ public:
     Q_INVOKABLE void cancelReply();
     Q_INVOKABLE void userTyping();
     Q_INVOKABLE void openMedia(const QString &id);
+    Q_INVOKABLE void saveMedia(const QString &id);
     Q_INVOKABLE void playVideo(const QString &id);
     Q_INVOKABLE void fetchMedia(const QString &id);
     Q_INVOKABLE void copyImage(const QString &id);
@@ -125,7 +126,8 @@ private:
     void stopTyping();
     void fail(const QJsonObject &error, const QString &what);
     void act(const QString &method, QJsonObject params, const QString &what);
-    void withMediaPath(const QString &id, std::function<void(const QString &)> done);
+    void withMediaPath(const QString &id, std::function<void(const QString &)> done,
+                       bool finishAfterSwitch = false);
     void fetchReactors();
     void fetchMessageInfo();
 

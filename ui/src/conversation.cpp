@@ -554,7 +554,8 @@ void ConversationController::stopTyping()
 }
 
 // Calls done with the media's local path, downloading it first if needed.
-void ConversationController::withMediaPath(const QString &id, std::function<void(const QString &)> done)
+void ConversationController::withMediaPath(const QString &id, std::function<void(const QString &)> done,
+                                           bool finishAfterSwitch)
 {
     const MessageModel::Msg *m = m_model->find(id);
     if (!m || !m->hasMedia)
@@ -567,17 +568,20 @@ void ConversationController::withMediaPath(const QString &id, std::function<void
     const quint64 gen = m_gen;
     RpcClient::instance()->call(
         u"media.fetch"_s, {{u"chat"_s, m_jid}, {u"id"_s, id}},
-        [this, gen, id, done = std::move(done)](const QJsonValue &result, const QJsonObject &e) {
-            if (gen != m_gen)
+        [this, gen, id, done = std::move(done), finishAfterSwitch](const QJsonValue &result, const QJsonObject &e) {
+            const bool sameChat = gen == m_gen;
+            if (!sameChat && !finishAfterSwitch)
                 return;
             if (!e.isEmpty()) {
-                m_model->setMediaLoading(id, false);
+                if (sameChat)
+                    m_model->setMediaLoading(id, false);
                 fail(e, u"Download failed"_s);
                 return;
             }
             const QString path = result["path"_L1].toString();
-            m_model->setMediaPath(id, path);
-            if (!path.isEmpty())
+            if (sameChat)
+                m_model->setMediaPath(id, path);
+            if (!path.isEmpty() || finishAfterSwitch)
                 done(path);
         });
 }
@@ -689,6 +693,38 @@ void ConversationController::deleteForMe(const QString &id)
 void ConversationController::openMedia(const QString &id)
 {
     withMediaPath(id, [](const QString &path) { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); });
+}
+
+void ConversationController::saveMedia(const QString &id)
+{
+    const MessageModel::Msg *m = m_model->find(id);
+    if (!m || !m->hasMedia)
+        return;
+    QString name = m->fileName;
+    name.replace(u'\\', u'/');
+    name = QFileInfo(name).fileName();
+    withMediaPath(id, [name](const QString &path) {
+        const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+        if (!path.isEmpty() && !downloads.isEmpty() && QDir().mkpath(downloads)) {
+            const QString fileName = name.isEmpty() || name == "."_L1 || name == ".."_L1
+                ? QFileInfo(path).fileName() : name;
+            const QDir dir(downloads);
+            const qsizetype dot = fileName.lastIndexOf(u'.');
+            const QString stem = dot > 0 ? fileName.left(dot) : fileName;
+            const QString extension = dot > 0 ? fileName.mid(dot) : QString();
+            QString dest = dir.filePath(fileName);
+            // QFile::copy never overwrites an existing entry.
+            for (int copy = 1; ; ++copy) {
+                if (QFile::copy(path, dest))
+                    return;
+                const QFileInfo existing(dest);
+                if (!existing.exists() && !existing.isSymLink())
+                    break;
+                dest = dir.filePath(u"%1 (%2)%3"_s.arg(stem).arg(copy).arg(extension));
+            }
+        }
+        RpcClient::instance()->reportError(u"Could not save the attachment to Downloads"_s);
+    }, true);
 }
 
 // Downloads the media if needed; the row's mediaUrl follows.

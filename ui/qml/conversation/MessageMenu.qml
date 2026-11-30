@@ -160,10 +160,17 @@ PopupMenu {
         onTriggered: Conversation.copyImage(menu.target.msgId)
     }
     PopupMenu.Entry {
-        text: menu.target && menu.target.mediaSource !== "" ? "Open" : "Download"
-        iconName: text === "Open" ? "open_in_new" : "download"
+        text: "Open"
+        iconName: "open_in_new"
         enabled: !!menu.target && menu.canOpen(menu.target)
+                 && (menu.target.mediaSource !== "" || menu.target.mediaUrl.toString() !== "")
         onTriggered: Conversation.openMedia(menu.target.msgId)
+    }
+    PopupMenu.Entry {
+        text: "Download"
+        iconName: "download"
+        enabled: !!menu.target && menu.canOpen(menu.target)
+        onTriggered: Conversation.saveMedia(menu.target.msgId)
     }
     PopupMenu.Entry {
         text: "Message info"

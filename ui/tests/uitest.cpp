@@ -26,6 +26,7 @@
 #include <QMimeData>
 #include <QMediaPlayer>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QPalette>
 #include <QProcess>
 #include <QQmlApplicationEngine>
@@ -127,6 +128,7 @@ private slots:
     void escapeClosesChat();
     void readOnlyChat();
     void imageViewer();
+    void downloadPdf();
     void mp4DocumentPreview();
     void olderPages();
     void scrollMotion();
@@ -1744,6 +1746,87 @@ void UiTest::voiceNote()
         const QRectF w = sceneRect(waveform).translated(-bubble.topLeft());
         QCOMPARE(w, fromMe ? QRectF(122, 19, 200, 24) : QRectF(60, 19, 192, 24));
     }
+}
+
+void UiTest::downloadPdf()
+{
+#ifndef Q_OS_LINUX
+    QSKIP("This test uses an isolated XDG Downloads directory");
+#endif
+    const QDir downloads(m_dir + u"/Saved attachments"_s);
+    const QDir config(qEnvironmentVariable("XDG_CONFIG_HOME"));
+    QVERIFY(QDir().mkpath(config.path()));
+    QFile userDirs(config.filePath(u"user-dirs.dirs"_s));
+    QVERIFY(userDirs.open(QIODevice::WriteOnly));
+    const QByteArray setting = "XDG_DOWNLOAD_DIR=\"$HOME/Saved attachments\"\n";
+    QCOMPARE(userDirs.write(setting), setting.size());
+    userDirs.close();
+    QCOMPARE(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), downloads.path());
+
+    openBigChat();
+    auto *model = m_conv->messages();
+    QString id;
+    while ((id = deepMessage([](const QModelIndex &i) {
+        return i.data(MessageModel::TypeRole).toString() == "document"_L1
+            && i.data(MessageModel::MediaFileNameRole).toString().endsWith(".pdf"_L1);
+    })).isEmpty()) {
+        QVERIFY(m_conv->hasMore());
+        const int before = model->rowCount();
+        m_conv->loadOlder();
+        QTRY_VERIFY(!m_conv->loading() && model->rowCount() > before);
+    }
+    const QString name = model->find(id)->fileName;
+    QVERIFY(model->find(id)->path.isEmpty());
+    auto *view = findView(m_window->contentItem(), model);
+    auto *menu = m_window->findChild<QObject *>(u"messageMenu"_s);
+    QVERIFY(view && menu);
+
+    const auto download = [&](bool cached) {
+        auto *row = scrollTo(view, id, sceneRect(view).center().y());
+        QVERIFY(row);
+        const QPoint at = sceneRect(bubbleOf(row)).center().toPoint();
+        QTest::mouseClick(m_window, Qt::RightButton, {}, at);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QQuickItem *save = nullptr;
+        bool offersOpen = false;
+        for (int i = 0; i < menu->property("count").toInt(); ++i) {
+            QQuickItem *entry = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, entry), Q_ARG(int, i));
+            if (!entry || !entry->isVisible())
+                continue;
+            const QString text = entry->property("text").toString();
+            if (text == "Download"_L1)
+                save = entry;
+            if (text == "Open"_L1)
+                offersOpen = true;
+        }
+        QCOMPARE(offersOpen, cached);
+        QVERIFY(save);
+        QTest::mouseClick(m_window, Qt::LeftButton, {}, sceneRect(save).center().toPoint());
+        QTRY_VERIFY(!menu->property("visible").toBool());
+    };
+    download(false);
+    QFile first(downloads.filePath(name));
+    QTRY_VERIFY(first.exists() && !model->find(id)->path.isEmpty());
+    const auto contents = [](QFile &file) {
+        if (!file.open(QIODevice::ReadOnly))
+            return QByteArray();
+        const QByteArray bytes = file.readAll();
+        file.close();
+        return bytes;
+    };
+    const QByteArray expected = "Wisp mock file: " + name.toUtf8() + '\n';
+    QCOMPARE(contents(first), expected);
+    QVERIFY(first.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    QCOMPARE(first.write("existing file"), 13);
+    first.close();
+
+    download(true);
+    QFile second(downloads.filePath(QFileInfo(name).completeBaseName() + u" (1).pdf"_s));
+    QTRY_VERIFY(second.exists());
+    QCOMPARE(contents(second), expected);
+    QCOMPARE(contents(first), QByteArray("existing file"));
+    key(Qt::Key_Escape);
 }
 
 void UiTest::mp4DocumentPreview()
