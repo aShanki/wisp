@@ -42,6 +42,25 @@ func toolPath(name string) string {
 	return name
 }
 
+// createTemp makes a temp file even when TMPDIR names a directory that does
+// not exist yet (a launchd job can set TMPDIR to a fresh cache path): it
+// creates that directory, and as a last resort uses /tmp.
+func createTemp(pattern string) (*os.File, error) {
+	f, err := os.CreateTemp("", pattern)
+	if err == nil {
+		return f, nil
+	}
+	if mkErr := os.MkdirAll(os.TempDir(), 0o700); mkErr == nil {
+		if f, err2 := os.CreateTemp("", pattern); err2 == nil {
+			return f, nil
+		}
+	}
+	if f, err2 := os.CreateTemp("/tmp", pattern); err2 == nil {
+		return f, nil
+	}
+	return nil, err
+}
+
 func isMP4(mime, name string) bool {
 	m := baseMime(mime)
 	return m == "video/mp4" ||
@@ -51,7 +70,7 @@ func isMP4(mime, name string) bool {
 // Probe the exact bytes that will be uploaded via a seekable file. MP4 may
 // keep its metadata at the end and require seeking back to the first frame.
 func prepareMP4(ctx context.Context, om *api.OutgoingMedia) error {
-	f, err := os.CreateTemp("", "wisp-mp4-*")
+	f, err := createTemp("wisp-mp4-*")
 	if err != nil {
 		return err
 	}
