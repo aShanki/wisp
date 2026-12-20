@@ -57,7 +57,7 @@ func (c *Cache) Prepare(ctx context.Context, path string) (*api.OutgoingMedia, e
 	om := &api.OutgoingMedia{Type: api.MsgDocument, Mime: m, FileName: filepath.Base(path), Data: data}
 	if m == "video/mp4" || baseMime(http.DetectContentType(data)) == "video/mp4" {
 		if err := prepareMP4(ctx, om); err != nil {
-			c.log.Debug("prepare: MP4 sent as document", "path", path, "err", err)
+			c.log.Warn("prepare: MP4 sent as document", "path", path, "err", err)
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
