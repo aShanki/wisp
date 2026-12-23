@@ -57,6 +57,7 @@ QString typeLabel(const QString &type)
         {u"location"_s, u"Location"_s},
         {u"contact"_s, u"Contact"_s},
         {u"poll"_s, u"Poll"_s},
+        {u"invite"_s, u"Group invite"_s},
     };
     return labels.value(type);
 }

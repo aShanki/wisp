@@ -320,6 +320,20 @@ func TestGroupSender(t *testing.T) {
 	}
 }
 
+func TestGroupInvite(t *testing.T) {
+	raw := &waE2E.Message{GroupInviteMessage: &waE2E.GroupInviteMessage{
+		GroupJID: new(group.String()), InviteCode: new("code"),
+		GroupName: new("Trivia"), Caption: new("Invitation to join my WhatsApp group"),
+	}}
+	m := mustMsg(t, testConverter().convert(fromAlice("I1"), raw))
+	if m.Type != api.MsgInvite || m.Text != "Trivia\nInvitation to join my WhatsApp group" {
+		t.Fatalf("got %+v", m)
+	}
+	if p := api.PreviewText(m); p != "👥 Group invite: Trivia" {
+		t.Fatalf("preview %q", p)
+	}
+}
+
 func TestSkipped(t *testing.T) {
 	cv := testConverter()
 	status := &types.MessageInfo{MessageSource: types.MessageSource{Chat: types.StatusBroadcastJID, Sender: alicePN}, ID: "S1"}

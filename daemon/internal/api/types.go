@@ -29,6 +29,7 @@ const (
 	MsgLocation    = "location"
 	MsgContact     = "contact"
 	MsgPoll        = "poll"
+	MsgInvite      = "invite" // to a group; Text is its name, then the caption
 	MsgSystem      = "system" // group events, security code changes, etc.
 	MsgRevoked     = "revoked"
 	MsgUnsupported = "unsupported"
