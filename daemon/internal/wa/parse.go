@@ -554,6 +554,11 @@ func fillContent(msg *api.Message, m *waE2E.Message) *waE2E.ContextInfo {
 		}
 		msg.Text = b.String()
 		return x.GetContextInfo()
+	case m.GroupInviteMessage != nil:
+		x := m.GetGroupInviteMessage()
+		msg.Type = api.MsgInvite
+		msg.Text = strings.TrimSpace(x.GetGroupName() + "\n" + x.GetCaption())
+		return x.GetContextInfo()
 	case m.Call != nil || m.CallLogMesssage != nil:
 		msg.Type = api.MsgSystem
 		msg.Text = "Call"

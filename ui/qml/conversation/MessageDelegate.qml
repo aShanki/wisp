@@ -80,7 +80,7 @@ Item {
     // Group chats keep a column left of incoming bubbles for the sender's avatar.
     readonly property int avatarCol: isGroup && !fromMe && !isSystem ? 38 : 0
     readonly property string kindLabel: type === "location" ? "Location" : type === "contact" ? "Contact"
-        : type === "poll" ? "Poll" : type === "unsupported" ? "Unsupported message" : ""
+        : type === "poll" ? "Poll" : type === "invite" ? "Group invite" : type === "unsupported" ? "Unsupported message" : ""
     readonly property string bodyText: isDeleted ? (fromMe ? "You deleted this message" : "This message was deleted")
         : kindLabel === "" ? richText
         : "<font color=\"" + Theme.bubbleMeta + "\">" + kindLabel + "</font>" + (richText !== "" ? "  " + richText : "")

@@ -57,6 +57,8 @@ func PreviewText(m *Message) string {
 		return withCaption("👤 Contact")
 	case MsgPoll:
 		return withCaption("📊 Poll:")
+	case MsgInvite:
+		return withCaption("👥 Group invite:")
 	case MsgUnsupported:
 		return "Unsupported message"
 	}
